@@ -107,9 +107,8 @@ struct DownloadAlert : View {
             }
         }
         .frame(width: 300)
-        .background(Color(UIColor.secondarySystemBackground))
-        .cornerRadius(12)
-        .shadow(radius: 10)
+        .lcGlassCard(cornerRadius: 20)
+        .shadow(radius: 12)
         .padding()
     }
     

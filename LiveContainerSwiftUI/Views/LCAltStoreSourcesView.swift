@@ -499,11 +499,19 @@ struct LCSourcesView: View {
         NavigationView {
             Group {
                 if viewModel.sources.isEmpty {
-                    VStack(spacing: 12) {
-                        Image(systemName: "link.badge.plus")
-                            .font(.system(size: 48))
-                            .foregroundColor(.secondary)
+                    VStack(spacing: 14) {
+                        ZStack {
+                            Circle()
+                                .fill(.ultraThinMaterial)
+                            Circle()
+                                .strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5)
+                            Image(systemName: "link.badge.plus")
+                                .font(.system(size: 30, weight: .light))
+                                .foregroundStyle(.tint)
+                        }
+                        .frame(width: 96, height: 96)
                         Text("lc.sources.empty".loc)
+                            .font(.headline)
                             .multilineTextAlignment(.center)
                             .foregroundStyle(.secondary)
                     }
@@ -543,6 +551,7 @@ struct LCSourcesView: View {
                     }
                 }
             }
+            .lcScreenBackground()
             .navigationTitle("lc.tabView.sources".loc)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -951,6 +960,8 @@ private struct AltStoreSourceSectionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .padding(14)
+        .lcGlassCard()
     }
 }
 
@@ -960,21 +971,10 @@ private struct LCSourceAppBanner: View {
     let installAction: (AltStoreSourceApp) -> Void
     
     @AppStorage("dynamicColors") private var dynamicColors = true
-    @Environment(\.colorScheme) var colorScheme
     
     private var primaryColor: Color {
         guard dynamicColors else { return Color("FontColor") }
         return app.tintColor ?? source.tintColor ?? Color("FontColor")
-    }
-    
-    private var textColor: Color {
-        _ = colorScheme == .dark // trigger refresh
-        let color = dynamicColors ? primaryColor : Color("FontColor")
-        return color.readableTextColor()
-    }
-    
-    private var backgroundColor: Color {
-        dynamicColors ? primaryColor.opacity(0.5) : Color("AppBannerBG")
     }
     
     private var metadataText: String {
@@ -1018,12 +1018,12 @@ private struct LCSourceAppBanner: View {
                     }
                     Text(metadataText)
                         .font(.system(size: 12))
-                        .foregroundColor(textColor)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                     if !subtitleText.isEmpty {
                         Text(subtitleText)
                             .font(.system(size: 11))
-                            .foregroundColor(textColor)
+                            .foregroundStyle(.tertiary)
                             .lineLimit(1)
                     }
                 }
@@ -1054,7 +1054,11 @@ private struct LCSourceAppBanner: View {
         .frame(height: 88)
         .background {
             RoundedRectangle(cornerSize: CGSize(width: 22, height: 22))
-                .fill(backgroundColor)
+                .fill(dynamicColors ? primaryColor.opacity(0.16) : Color.primary.opacity(0.05))
+        }
+        .overlay {
+            RoundedRectangle(cornerSize: CGSize(width: 22, height: 22))
+                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.5)
         }
     }
 }

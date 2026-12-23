@@ -116,7 +116,7 @@ struct LCSettingsView: View {
                         }
 
                     } header: {
-                        Text("lc.settings.jitLess".loc)
+                        Text("lc.settings.jitLess".loc).lcSectionHeaderStyle()
                     } footer: {
                         Text("lc.settings.jitLessDesc".loc)
                     }
@@ -185,7 +185,7 @@ struct LCSettingsView: View {
                     }
 
                 } header: {
-                    Text("JIT")
+                    Text("JIT").lcSectionHeaderStyle()
                 } footer: {
                     Text("lc.settings.JitDesc".loc)
                 }
@@ -212,7 +212,7 @@ struct LCSettingsView: View {
                     }
                     
                 } header: {
-                    Text("lc.settings.interface".loc)
+                    Text("lc.settings.interface".loc).lcSectionHeaderStyle()
                 } footer: {
                     Text("lc.settings.dynamicColors.desc".loc)
                 }
@@ -221,7 +221,7 @@ struct LCSettingsView: View {
                         Text("lc.settings.FrameIcon".loc)
                     }
                 } header: {
-                    Text("lc.common.miscellaneous".loc)
+                    Text("lc.common.miscellaneous".loc).lcSectionHeaderStyle()
                 } footer: {
                     Text("lc.settings.FrameIconDesc".loc)
                 }
@@ -303,7 +303,7 @@ struct LCSettingsView: View {
                         }
                     }
                 } header: {
-                    Text("lc.settings.about".loc)
+                    Text("lc.settings.about".loc).lcSectionHeaderStyle()
                 } footer: {
                     Text("lc.settings.warning".loc)
                 }
@@ -371,7 +371,7 @@ struct LCSettingsView: View {
                         }
                         .disabled(NSClassFromString("FLEXManager") == nil)
                     } header: {
-                        Text("Developer Settings")
+                        Text("Developer Settings").lcSectionHeaderStyle()
                     } footer: {
                         Text("lc.settings.injectLCItselfDesc".loc)
                     }
@@ -443,6 +443,7 @@ struct LCSettingsView: View {
                 }
             )
         }
+        .lcScreenBackground()
         .navigationViewStyle(StackNavigationViewStyle())
         .onAppear() {
             if !isViewAppeared {

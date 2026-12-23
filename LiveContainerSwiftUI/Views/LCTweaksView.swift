@@ -70,6 +70,18 @@ struct LCTweakFolderView : View {
     var body: some View {
         List {
             Section {
+                if tweakItems.isEmpty {
+                    VStack(spacing: 12) {
+                        Image(systemName: "wrench.and.screwdriver")
+                            .font(.system(size: 34, weight: .light))
+                            .foregroundStyle(.tint)
+                        Text("lc.tweakView.empty".loc)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 40)
+                }
                 ForEach(tweakItems, id:\.self) { tweakItem in
                     HStack {
                         Group {
@@ -139,6 +151,7 @@ struct LCTweakFolderView : View {
                 }
             }
         }
+        .lcScreenBackground()
         .navigationTitle(isRoot ? "lc.tabView.tweaks".loc : baseUrl.lastPathComponent)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

@@ -40,6 +40,8 @@ struct LCAppSettingsView: View {
     
     @EnvironmentObject private var sharedModel : SharedModel
     
+    @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) private var darkModeIcon = false
+    
     init(model: LCAppModel) {
         self.appInfo = model.appInfo
         self._model = ObservedObject(wrappedValue: model)
@@ -47,6 +49,36 @@ struct LCAppSettingsView: View {
     
     var body: some View {
         Form {
+            Section {
+                HStack(spacing: 14) {
+                    Image(uiImage: appInfo.iconIsDarkIcon(darkModeIcon) ?? UIImage())
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 64, height: 64)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
+                        }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(appInfo.displayName())
+                            .font(.title3.bold())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text(model.version)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Text(appInfo.relativeBundlePath)
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .textSelection(.enabled)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 6)
+            }
             Section {
                 HStack {
                     Text("lc.appSettings.bundleId".loc)
@@ -105,7 +137,7 @@ struct LCAppSettingsView: View {
                     }
                 }
             } header: {
-                Text("lc.common.data".loc)
+                Text("lc.common.data".loc).lcSectionHeaderStyle()
             }
             
             Section {
@@ -139,7 +171,7 @@ struct LCAppSettingsView: View {
                 }
                 
             } header: {
-                Text("lc.common.container".loc)
+                Text("lc.common.container".loc).lcSectionHeaderStyle()
             }
             
             
@@ -317,7 +349,7 @@ struct LCAppSettingsView: View {
                     Text("lc.appSettings.useLCBundleId".loc)
                 }
             } header: {
-                Text("lc.appSettings.fixes".loc)
+                Text("lc.appSettings.fixes".loc).lcSectionHeaderStyle()
             } footer: {
                 Text("lc.appSettings.useLCBundleIdDesc".loc)
             }
@@ -403,11 +435,13 @@ struct LCAppSettingsView: View {
                         .foregroundStyle(.gray)
                 }
             } header: {
-                Text("lc.common.statistics")
+                Text("lc.common.statistics").lcSectionHeaderStyle()
             }
 
         }
+        .lcScreenBackground()
         .navigationTitle(appInfo.displayName())
+        .navigationBarTitleDisplayMode(.inline)
         .navigationBarTitleDisplayMode(.inline)
         .alert("lc.common.error".loc, isPresented: $errorShow) {
             Button("lc.common.ok".loc, action: {
