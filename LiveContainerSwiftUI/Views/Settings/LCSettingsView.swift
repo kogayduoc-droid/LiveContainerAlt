@@ -52,6 +52,7 @@ struct LCSettingsView: View {
     @AppStorage("LCDontSignApp", store: LCUtils.appGroupUserDefault) var dontSignApp = false
     @AppStorage("LCStrictHiding", store: LCUtils.appGroupUserDefault) var strictHiding = false
     @AppStorage("dynamicColors", store: LCUtils.appGroupUserDefault) var dynamicColors = true
+    @AppStorage("LCUIMode", store: LCUtils.appGroupUserDefault) var uiMode: String = "springboard"
     @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) var darkModeIcon = false
     
     @AppStorage("LCSideJITServerAddress", store: LCUtils.appGroupUserDefault) var sideJITServerAddress : String = ""
@@ -210,7 +211,15 @@ struct LCSettingsView: View {
                             Text("lc.settings.darkModeIcon".loc)
                         }
                     }
-                    
+                    Picker(selection: $uiMode) {
+                        Text("SpringBoard").tag("springboard")
+                        Text("Dashboard").tag("dashboard")
+                        Text("Pro").tag("pro")
+                    } label: {
+                        Text("lc.settings.uiMode".loc)
+                    }
+                    .pickerStyle(.segmented)
+
                 } header: {
                     Text("lc.settings.interface".loc).lcSectionHeaderStyle()
                 } footer: {

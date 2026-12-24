@@ -30,7 +30,7 @@ struct LCTabView: View {
                     }
                     .tag(LCTabIdentifier.sources)
             }
-            LCAppListView()
+            LCSpringBoardView()
                 .tabItem {
                     Label("lc.tabView.apps".loc, systemImage: "square.stack.3d.up.fill")
                 }
