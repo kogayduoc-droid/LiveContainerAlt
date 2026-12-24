@@ -67,8 +67,10 @@ mv ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/PlugIns/AltWidg
 mv ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/AltWidgetExtension ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension
 
 # Sign
-rm -r .zsign_cache
-find payloadlc/Payload -type d -name "_CodeSignature" -exec rm -r {} +
+# .zsign_cache only exists on older trees; don't fail the step when it's absent
+rm -rf .zsign_cache
+# paths are case-sensitive on macOS runners: the payload folder is "Payload"
+find Payload -type d -name "_CodeSignature" -exec rm -rf {} + 2>/dev/null || true
 
 ldid -S.github/sidelc/LiveWidgetExtension_adhoc.xml ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension
 
