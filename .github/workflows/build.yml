@@ -2,6 +2,10 @@ name: Xcode - Build
 
 on: 
   push:
+    # docs / mockup only commits must not burn macOS runner minutes
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   pull_request:
   workflow_dispatch:
     inputs: 

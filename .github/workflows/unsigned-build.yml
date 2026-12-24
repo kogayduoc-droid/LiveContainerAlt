@@ -10,6 +10,9 @@ name: Xcode - Unsigned IPA
 on:
   workflow_dispatch:
   push:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
 
 concurrency:
   group: unsigned-${{ github.ref }}
