@@ -30,7 +30,7 @@ struct LCTabView: View {
                     }
                     .tag(LCTabIdentifier.sources)
             }
-            LCAppListView()
+            LCSpringBoardView()
                 .tabItem {
                     Label("lc.tabView.apps".loc, systemImage: "square.stack.3d.up.fill")
                 }
@@ -49,6 +49,7 @@ struct LCTabView: View {
                 }
                 .tag(LCTabIdentifier.settings)
         }
+        .lcTabBarGlass()
         .downloadAlert(helper: downloadHelper)
         .environmentObject(downloadHelper)
         .alert("lc.common.error".loc, isPresented: $errorShow){

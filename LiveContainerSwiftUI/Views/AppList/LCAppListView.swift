@@ -36,6 +36,11 @@ struct AppReplaceOption : Hashable {
     var appToReplace: LCAppModel?
 }
 
+enum LCAppListLayout: Int {
+    case list
+    case grid
+}
+
 struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     @State var didAppear = false
     // ipa choosing stuff
@@ -84,6 +89,8 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     @State private var isViewAppeared = false
     
     @ObservedObject var searchContext: SearchContext = SearchContext()
+    
+    @AppStorage("LCAppListLayout", store: LCUtils.appGroupUserDefault) private var appListLayout: LCAppListLayout = .list
     var sortedApps: [LCAppModel] {
         return sharedAppSortManager.sortedApps
     }
@@ -120,6 +127,32 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         _installOptions = State(initialValue: [])
     }
     
+    @ViewBuilder
+    private func appCell(_ app: LCAppModel) -> some View {
+        if appListLayout == .grid {
+            LCAppGridCell(delegate: self, model: app)
+        } else {
+            LCAppBanner(appModel: app, delegate: self)
+        }
+    }
+    
+    @ViewBuilder
+    private func hiddenAppCell(_ app: LCAppModel) -> some View {
+        if sharedModel.isHiddenAppUnlocked {
+            appCell(app)
+        } else if appListLayout == .grid {
+            LCAppGridSkeletonCell()
+                .onTapGesture {
+                    Task { await authenticateUser() }
+                }
+        } else {
+            LCAppSkeletonBanner()
+                .onTapGesture {
+                    Task { await authenticateUser() }
+                }
+        }
+    }
+    
     var body: some View {
         NavigationView {
             ScrollView {
@@ -132,10 +165,19 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                 .hidden()
                 
                 LazyVStack {
-                    ForEach(filteredApps, id: \.self) { app in
-                        LCAppBanner(appModel: app, delegate: self)
+                    if appListLayout == .grid {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12, alignment: .top)], spacing: 14) {
+                            ForEach(filteredApps, id: \.self) { app in
+                                appCell(app)
+                            }
+                        }
+                        .transition(.scale)
+                    } else {
+                        ForEach(filteredApps, id: \.self) { app in
+                            appCell(app)
+                        }
+                        .transition(.scale)
                     }
-                    .transition(.scale)
                 }
                 .padding()
                 .animation(searchContext.isTyping ? nil : .easeInOut, value: filteredApps)
@@ -151,7 +193,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                                 }
                                 
                                 ForEach(filteredHiddenApps, id: \.self) { app in
-                                    LCAppBanner(appModel: app, delegate: self)
+                                    appCell(app)
                                 }
                                 .transition(.scale)
                                 
@@ -173,14 +215,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                                 Spacer()
                             }
                             ForEach(filteredHiddenApps, id: \.self) { app in
-                                if sharedModel.isHiddenAppUnlocked {
-                                    LCAppBanner(appModel: app, delegate: self)
-                                } else {
-                                    LCAppSkeletonBanner()
-                                        .onTapGesture {
-                                            Task { await authenticateUser() }
-                                        }
-                                }
+                                hiddenAppCell(app)
                             }
                             .animation(.easeInOut, value: sharedModel.isHiddenAppUnlocked)
                         }
@@ -205,6 +240,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             }
             .navigationBarProgressBar(show:$installprogressVisible, progress: $installProgressPercentage)
             .coordinateSpace(name: "scroll")
+            .lcScreenBackground()
             .onAppear {
                 if !didAppear {
                     onAppear()
@@ -249,6 +285,18 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                     }
                     
 
+                }
+                
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            appListLayout = appListLayout == .list ? .grid : .list
+                        }
+                    } label: {
+                        Image(systemName: appListLayout == .list ? "square.grid.2x2" : "list.bullet")
+                            .imageScale(.large)
+                    }
+                    .accessibilityLabel(appListLayout == .list ? "Grid" : "List")
                 }
                 
                 ToolbarItem(placement: .topBarTrailing) {

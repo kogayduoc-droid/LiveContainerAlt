@@ -12,6 +12,8 @@ final class LCAppBannerRootView: UIView {
     let runControl = LCAppBannerRunControl()
 
     private let visualBackgroundView = UIView()
+    private let blurView = UIVisualEffectView()
+    private let tintView = UIView()
     private let iconImageView = UIImageView()
     private let nameLabel = UILabel()
     private let versionLabel = UILabel()
@@ -45,16 +47,42 @@ final class LCAppBannerRootView: UIView {
         layer.cornerRadius = 22
         layer.cornerCurve = .continuous
         clipsToBounds = true
+        layer.borderWidth = 0.5
 
         visualBackgroundView.translatesAutoresizingMaskIntoConstraints = false
         visualBackgroundView.isOpaque = false
         visualBackgroundView.isUserInteractionEnabled = false
+        visualBackgroundView.backgroundColor = .clear
+
+        if #available(iOS 26.0, *) {
+            blurView.effect = UIGlassEffect(style: .regular)
+        } else {
+            blurView.effect = UIBlurEffect(style: .systemMaterial)
+        }
+        blurView.translatesAutoresizingMaskIntoConstraints = false
+        blurView.isUserInteractionEnabled = false
+        tintView.translatesAutoresizingMaskIntoConstraints = false
+        tintView.isUserInteractionEnabled = false
+        visualBackgroundView.addSubview(blurView)
+        visualBackgroundView.addSubview(tintView)
+        NSLayoutConstraint.activate([
+            blurView.leadingAnchor.constraint(equalTo: visualBackgroundView.leadingAnchor),
+            blurView.trailingAnchor.constraint(equalTo: visualBackgroundView.trailingAnchor),
+            blurView.topAnchor.constraint(equalTo: visualBackgroundView.topAnchor),
+            blurView.bottomAnchor.constraint(equalTo: visualBackgroundView.bottomAnchor),
+            tintView.leadingAnchor.constraint(equalTo: visualBackgroundView.leadingAnchor),
+            tintView.trailingAnchor.constraint(equalTo: visualBackgroundView.trailingAnchor),
+            tintView.topAnchor.constraint(equalTo: visualBackgroundView.topAnchor),
+            tintView.bottomAnchor.constraint(equalTo: visualBackgroundView.bottomAnchor)
+        ])
 
         iconImageView.translatesAutoresizingMaskIntoConstraints = false
         iconImageView.contentMode = .scaleAspectFit
         iconImageView.layer.cornerRadius = 16
         iconImageView.layer.cornerCurve = .continuous
         iconImageView.clipsToBounds = true
+        iconImageView.layer.borderWidth = 0.5
+        iconImageView.layer.borderColor = UIColor.white.withAlphaComponent(0.18).cgColor
         iconImageView.isAccessibilityElement = false
 
         configureLabel(nameLabel, font: .systemFont(ofSize: 16, weight: .bold))
@@ -134,18 +162,17 @@ final class LCAppBannerRootView: UIView {
         let icon = appInfo.iconIsDarkIcon(darkModeIcon) ?? UIImage()
         let mainColor = Self.extractMainHueColor(appInfo: appInfo, icon: icon, darkModeIcon: darkModeIcon)
         let accentColor = dynamicColors ? mainColor : (UIColor(named: "FontColor") ?? .systemBlue)
-        let textColor = Self.readableTextColor(for: accentColor, traitCollection: traitCollection)
 
         iconImageView.image = icon
         nameLabel.text = model.displayName
         nameLabel.textColor = .label
         versionLabel.text = "\(model.version) - \(model.bundleIdentifier)"
-        versionLabel.textColor = textColor
+        versionLabel.textColor = .secondaryLabel
         remarkLabel.text = model.uiRemark
-        remarkLabel.textColor = textColor.withAlphaComponent(0.8)
+        remarkLabel.textColor = .secondaryLabel
         remarkLabel.isHidden = model.uiRemark.isEmpty
         containerLabel.text = model.uiSelectedContainer?.name ?? "lc.appBanner.noDataFolder".loc
-        containerLabel.textColor = textColor
+        containerLabel.textColor = .tertiaryLabel
 
         sharedBadge.isHidden = !model.uiIsShared
         sharedBadge.backgroundColor = UIColor(named: "BadgeColor") ?? .systemOrange
@@ -156,9 +183,10 @@ final class LCAppBannerRootView: UIView {
         bit32Badge.isHidden = !model.uiIs32bit
         bit32Badge.backgroundColor = UIColor(named: "32BitBadgeColor") ?? .systemBlue
 
-        visualBackgroundView.backgroundColor = dynamicColors
-            ? mainColor.withAlphaComponent(0.5)
-            : (UIColor(named: "AppBannerBG") ?? .secondarySystemBackground)
+        tintView.backgroundColor = dynamicColors
+            ? mainColor.withAlphaComponent(0.18)
+            : UIColor.clear
+        layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
         runControl.update(
             color: accentColor,
             isSigning: model.isSigningInProgress,

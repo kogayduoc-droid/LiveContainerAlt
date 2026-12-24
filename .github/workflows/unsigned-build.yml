@@ -1,0 +1,100 @@
+name: Xcode - Unsigned IPA
+
+# Builds an UNSIGNED LiveContainer.ipa:
+# no code signing, no entitlements, no embedded.mobileprovision.
+# Sign it yourself afterwards (AltStore/SideStore/esign/TrollStore/codesign+ldid).
+#
+# Note: this is a separate workflow from "Xcode - Build" so the ad-hoc
+# ldid-signed pipeline stays untouched.
+
+on:
+  workflow_dispatch:
+  push:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+
+concurrency:
+  group: unsigned-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unsigned:
+    name: Build unsigned IPA
+    runs-on: macos-26-intel
+
+    steps:
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: 'latest-stable'
+
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Toolchain info
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Archive (code signing disabled)
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project LiveContainer.xcodeproj \
+            -scheme LiveContainer \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -archivePath unsigned \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM="" \
+            EXPANDED_CODE_SIGN_IDENTITY="" \
+            2>&1 | tee xcodebuild-archive.log
+
+      - name: Package unsigned IPA
+        run: |
+          set -eux
+          APP="unsigned.xcarchive/Products/Applications/LiveContainer.app"
+          test -d "$APP"
+          rm -rf Payload LiveContainer-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          # make sure nothing signed/provisioned leaks into the payload
+          find Payload -type d -name "_CodeSignature" -exec rm -rf {} + 2>/dev/null || true
+          find Payload -name "embedded.mobileprovision" -delete 2>/dev/null || true
+          find Payload -name "*.xcent" -delete 2>/dev/null || true
+          zip -qry LiveContainer-unsigned.ipa Payload -x "._*" -x ".DS_Store" -x "__MACOSX/*"
+          ls -lh LiveContainer-unsigned.ipa
+          unzip -l LiveContainer-unsigned.ipa | head -20
+
+      - name: Upload xcodebuild log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-archive.log
+          path: xcodebuild-archive.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiveContainer-unsigned.ipa
+          path: LiveContainer-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload raw .app
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiveContainer-unsigned.app
+          path: unsigned.xcarchive/Products/Applications/LiveContainer.app
+          if-no-files-found: warn
+          retention-days: 14

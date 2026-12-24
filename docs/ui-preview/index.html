@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LiveContainerAlt — UI preview</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+
+  <!-- ── controls ───────────────────────────────────────────── -->
+  <aside class="rail">
+    <div class="brand">
+      <div class="brand-mark">📦</div>
+      <div>
+        <h1>LiveContainerAlt</h1>
+        <span>UI rework preview · branch build</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>UI style · LCUIMode</h2>
+      <div class="seg" style="margin-bottom:4px">
+        <button data-mode="springboard" class="on">SpringBoard</button>
+        <button data-mode="dashboard">Dashboard</button>
+        <button data-mode="pro">Pro</button>
+      </div>
+      <div class="seg">
+        <button data-mode="classic">Apps · List/Grid</button>
+        <button data-mode="settings">Settings</button>
+      </div>
+      <p class="hint">Đổi qua lại y như <b>Settings → Interface → UI style</b> trong app; ngoài đời đổi xong root view swap ngay.</p>
+    </div>
+
+    <div class="card">
+      <h2>Thao tác thử</h2>
+      <div class="keyrow"><span>Chạy app</span><kbd>click icon</kbd></div>
+      <div class="keyrow"><span>App settings</span><kbd>double-click</kbd></div>
+      <div class="keyrow"><span>Context menu</span><kbd>giữ 0.5s / chuột phải</kbd></div>
+      <div class="keyrow"><span>Spotlight</span><kbd>click ô search</kbd></div>
+      <div class="keyrow"><span>Hidden page</span><kbd>chấm cuối / Unlock</kbd></div>
+      <div class="keyrow"><span>Pro detail panel</span><kbd>click 1 dòng</kbd></div>
+      <div class="keyrow"><span>Đóng overlay</span><kbd>Esc</kbd></div>
+    </div>
+
+    <div class="card">
+      <h2>Ghi chú</h2>
+      <p class="hint">Đây là <b>mockup web</b> dựng lại đúng màu / kích thước / bố cục từ file Swift — không phải app iOS thật. Số liệu app là dữ liệu mẫu.</p>
+    </div>
+  </aside>
+
+  <!-- ── phone ──────────────────────────────────────────────── -->
+  <main class="stage">
+    <div class="phone">
+      <div class="screen" id="screen">
+        <div id="screen-body"></div>
+        <div class="island"></div>
+        <div class="homebar"></div>
+        <div id="toast-slot"></div>
+      </div>
+    </div>
+    <p class="caption" id="caption">393 × 852 · iPhone 15 Pro</p>
+  </main>
+
+  <!-- ── mapping notes ──────────────────────────────────────── -->
+  <aside class="notes">
+    <div class="card">
+      <h2>Vùng ↔ source Swift</h2>
+      <ul>
+        <li><b>Wallpaper + Spotlight + dock</b> → <code>LCSpringBoardView.swift</code> · <code>spWallpaper</code>, <code>searchPill</code>, <code>dock</code></li>
+        <li><b>Icon grid 4 cột, 20 icon/trang</b> → <code>spIconPage</code>, <code>iconColumns</code></li>
+        <li><b>Badge JIT / 32-bit / 🔒</b> → <code>iconBadges</code></li>
+        <li><b>Trang Hidden khoá Face ID</b> → <code>hiddenPage</code></li>
+        <li><b>List / Grid</b> → <code>LCAppListView.swift</code> · <code>LCAppListLayout</code> + <code>LCAppGridCell.swift</code></li>
+        <li><b>Rail + overview + stat tiles</b> → <code>LCDashboardView.swift</code> · <code>sidebar</code>, <code>DashboardHomeView</code></li>
+        <li><b>Table NAME/CONTAINER/RUN</b> → <code>LCProView.swift</code> · <code>appTable</code></li>
+        <li><b>Detail panel 86% nhúng settings</b> → <code>detailPanel</code> · <code>LCAppSettingsView</code></li>
+        <li><b>Picker UI style</b> → <code>LCSettingsView.swift</code> · <code>lc.settings.uiMode</code></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Design tokens</h2>
+      <ul>
+        <li><b>Card radius 22</b> · small 16 · control 14 → <code>LCGlassDesign</code></li>
+        <li><b>Glass</b>: iOS 26 <code>glassEffect</code>, trước đó <code>.regularMaterial</code> + hairline <code>primary.opacity(0.08)</code></li>
+        <li><b>Nền</b>: <code>LCScreenBackgroundView</code> = systemGroupedBackground + 2 radial accent</li>
+        <li><b>Tint header</b> <code>.tint</code> semibold, không uppercase</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

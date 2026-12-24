@@ -9,6 +9,7 @@ import SwiftUI
 @main
 struct LiveContainerSwiftUIApp : SwiftUI.App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @AppStorage("LCUIMode", store: LCUtils.appGroupUserDefault) private var uiMode: String = "springboard"
     
     init() {
         let fm = FileManager()
@@ -113,10 +114,19 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
     
     var body: some Scene {
         WindowGroup(id: "Main") {
-            LCTabView()
-                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
-                .environmentObject(DataManager.shared.model)
-                .environmentObject(LCAppSortManager.shared)
+            Group {
+                switch uiMode {
+                case "dashboard":
+                    LCDashboardView()
+                case "pro":
+                    LCProView()
+                default:
+                    LCTabView()
+                }
+            }
+            .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+            .environmentObject(DataManager.shared.model)
+            .environmentObject(LCAppSortManager.shared)
         }
         
         if UIApplication.shared.supportsMultipleScenes, #available(iOS 16.1, *) {
