@@ -1,0 +1,29 @@
+name: Runner probe
+
+# Temporary: inspects which macOS GitHub-hosted images are actually
+# available and which Xcode/SDK versions they carry.
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  probe:
+    name: probe ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15-intel]
+    steps:
+      - name: System
+        run: |
+          sw_vers
+          uname -m
+      - name: Xcodes installed
+        run: ls -d /Applications/Xcode*.app 2>/dev/null || true
+      - name: Default toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
