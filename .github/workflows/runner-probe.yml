@@ -1,7 +1,7 @@
 name: Runner probe
 
-# Temporary: inspects which macOS GitHub-hosted images are actually
-# available and which Xcode/SDK versions they carry.
+# Temporary: identifies which GitHub-hosted runner labels this repository
+# can actually acquire (ubuntu = control, several macOS images).
 
 on:
   workflow_dispatch:
@@ -15,15 +15,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel, macos-15-intel]
+        os:
+          - ubuntu-latest
+          - macos-14
+          - macos-15
+          - macos-26
+          - macos-15-intel
+          - macos-26-intel
     steps:
       - name: System
         run: |
-          sw_vers
+          sw_vers 2>/dev/null || uname -a
           uname -m
-      - name: Xcodes installed
-        run: ls -d /Applications/Xcode*.app 2>/dev/null || true
-      - name: Default toolchain
+      - name: Toolchain
         run: |
-          xcodebuild -version
-          xcodebuild -showsdks
+          xcodebuild -version 2>/dev/null || echo "no xcodebuild"
+          xcodebuild -showsdks 2>/dev/null || true
