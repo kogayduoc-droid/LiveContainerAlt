@@ -2,6 +2,8 @@
 
 @interface LCSharedUtils : NSObject
 + (NSString*) teamIdentifier;
+/// Team id from the imported signing certificate, nil when none is stored.
++ (NSString *)certificateTeamIdentifier;
 + (NSString *)appGroupID;
 + (NSURL*) appGroupPath;
 + (NSString *)certificatePassword;

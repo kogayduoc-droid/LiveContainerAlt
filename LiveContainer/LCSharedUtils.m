@@ -50,7 +50,31 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
             }
         }
     });
+    if(ans.length) {
+        return ans;
+    }
+    // The app can be signed without entitlements: an unsigned CI build re-signed by
+    // a tool that does not inject them has neither application-identifier nor
+    // com.apple.developer.team-identifier, and the keychain probe above then fails
+    // with errSecMissingEntitlement. Fall back to the team id of the certificate
+    // that was imported for signing guest apps, so certificate handling still works.
+    NSString* certTeamId = [self certificateTeamIdentifier];
+    if(certTeamId.length) {
+        return certTeamId;
+    }
     return ans;
+}
+
+/// Team id taken from the imported certificate (stored at import time).
++ (NSString *)certificateTeamIdentifier {
+    NSString* value = [[[NSUserDefaults alloc] initWithSuiteName:[self appGroupID]] objectForKey:@"LCCertTeamId"];
+    if(![value isKindOfClass:NSString.class] || !value.length) {
+        value = [NSUserDefaults.standardUserDefaults objectForKey:@"LCCertTeamId"];
+    }
+    if([value isKindOfClass:NSString.class] && value.length) {
+        return value;
+    }
+    return nil;
 }
 
 + (NSString *)appGroupID {

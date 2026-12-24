@@ -299,19 +299,42 @@
     // MARK: patch main executable
     // we remove the teamId after app group id so it can be correctly signed by AltSign.
     NSString* entitlementXML = getExecutableEntitlementXML(NSBundle.mainBundle.executablePath);
+    if(!entitlementXML.length) {
+        // An unsigned build (e.g. from CI) re-signed without entitlements has no embedded
+        // entitlement blob at all. Start from an empty dictionary instead of failing: the
+        // values are rebuilt below from the imported certificate.
+        entitlementXML = @"<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                         "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">"
+                         "<plist version=\"1.0\"><dict/></plist>";
+    }
     NSData *plistData = [entitlementXML dataUsingEncoding:NSUTF8StringEncoding];
     NSMutableDictionary *dict = [NSPropertyListSerialization propertyListWithData:plistData
                                                                           options:NSPropertyListMutableContainers
                                                                            format:nil
                                                                             error:error];
-    if(*error) {
+    if(!dict) {
         return nil;
     }
     
     NSString* teamId = dict[@"com.apple.developer.team-identifier"];
-    if(![teamId isKindOfClass:NSString.class]) {
-        *error = [NSError errorWithDomain:@"archiveIPAWithBundleName" code:-1 userInfo:@{NSLocalizedDescriptionKey:@"com.apple.developer.team-identifier is not a string!"}];
-        return nil;
+    BOOL teamIdUsable = [teamId isKindOfClass:NSString.class] && teamId.length
+                        && ![teamId isEqualToString:@"AAAAA11111"]; // CI placeholder
+    if(!teamIdUsable) {
+        // Fall back to the team id of the imported certificate (LCSharedUtils also checks it)
+        NSString* certTeamId = [LCSharedUtils certificateTeamIdentifier];
+        if(!certTeamId.length) {
+            certTeamId = LCSharedUtils.teamIdentifier;
+        }
+        if([certTeamId isKindOfClass:NSString.class] && certTeamId.length
+           && ![certTeamId isEqualToString:@"AAAAA11111"]) {
+            teamId = certTeamId;
+            dict[@"com.apple.developer.team-identifier"] = certTeamId;
+        } else {
+            *error = [NSError errorWithDomain:@"archiveIPAWithBundleName" code:-1 userInfo:@{
+                NSLocalizedDescriptionKey: @"The team identifier could not be determined. Please import the certificate that signed LiveContainer in Settings first."
+            }];
+            return nil;
+        }
     }
     infoDict[@"PrimaryLiveContainerTeamId"] = teamId;
     NSArray* appGroupsToFind = @[

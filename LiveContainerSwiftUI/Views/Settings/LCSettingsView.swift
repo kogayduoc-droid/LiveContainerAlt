@@ -578,9 +578,23 @@ struct LCSettingsView: View {
             return
         }
         
-        guard let certTeamId = LCUtils.getCertTeamId(withKeyData: certificateData, password: certificatePassword),
-              certTeamId == LCSharedUtils.teamIdentifier() else {
+        guard let certTeamId = LCUtils.getCertTeamId(withKeyData: certificateData, password: certificatePassword) else {
             errorInfo = "lc.settings.invalidCertError".loc
+            errorShow = true
+            return
+        }
+
+        // The running app can be signed without entitlements (unsigned CI build that was
+        // re-signed by a tool which does not inject them). Its own team id is then unknown,
+        // so the certificate must not be rejected: remember the certificate's team id and
+        // use it wherever the app's own team id is missing.
+        let appTeamId = LCSharedUtils.teamIdentifier()
+        let appTeamUnknown = appTeamId == nil
+            || appTeamId!.isEmpty
+            || appTeamId == "AAAAA11111"   // placeholder used by the CI xcconfig
+        if !appTeamUnknown, appTeamId != certTeamId {
+            errorInfo = "lc.settings.invalidCertError".loc
+                + "\n\nLiveContainer: \(appTeamId ?? "-")\nCertificate: \(certTeamId)"
             errorShow = true
             return
         }
@@ -588,6 +602,8 @@ struct LCSettingsView: View {
         LCUtils.appGroupUserDefault.set(certificateData, forKey: "LCCertificateData")
         LCUtils.appGroupUserDefault.set(certificatePassword, forKey: "LCCertificatePassword")
         LCUtils.appGroupUserDefault.set(NSDate.now, forKey: "LCCertificateUpdateDate")
+        LCUtils.appGroupUserDefault.set(certTeamId, forKey: "LCCertTeamId")
+        UserDefaults.standard.set(certTeamId, forKey: "LCCertTeamId")
         certificateDataFound = true
 
         UserDefaults.standard.set(LCSharedUtils.appGroupID(), forKey: "LCAppGroupID")
@@ -667,6 +683,10 @@ struct LCSettingsView: View {
         LCUtils.appGroupUserDefault.set(certificateData, forKey: "LCCertificateData")
         LCUtils.appGroupUserDefault.set(password, forKey: "LCCertificatePassword")
         LCUtils.appGroupUserDefault.set(NSDate.now, forKey: "LCCertificateUpdateDate")
+        if let certTeamId = LCUtils.getCertTeamId(withKeyData: certificateData, password: password) {
+            LCUtils.appGroupUserDefault.set(certTeamId, forKey: "LCCertTeamId")
+            UserDefaults.standard.set(certTeamId, forKey: "LCCertTeamId")
+        }
         certificateDataFound = true
     }
     
@@ -678,6 +698,8 @@ struct LCSettingsView: View {
         LCUtils.appGroupUserDefault.set(nil, forKey: "LCCertificateData")
         LCUtils.appGroupUserDefault.set(nil, forKey: "LCCertificatePassword")
         LCUtils.appGroupUserDefault.set(nil, forKey: "LCCertificateUpdateDate")
+        LCUtils.appGroupUserDefault.set(nil, forKey: "LCCertTeamId")
+        UserDefaults.standard.set(nil, forKey: "LCCertTeamId")
         certificateDataFound = false
 
         UserDefaults.standard.set(nil, forKey: "LCAppGroupID")
