@@ -9,7 +9,10 @@
 //  Tweaks, and Settings.
 //
 
+import AVFoundation
 import Foundation
+import ImageIO
+import PhotosUI
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -145,6 +148,9 @@ struct LCSpringBoardView: View {
     @AppStorage("LCiOS18ShowSearchBar", store: LCUtils.appGroupUserDefault) private var showSearchBar: Bool = true
     @AppStorage("LCiOS18OpenAsPopup", store: LCUtils.appGroupUserDefault) private var openAsPopup: Bool = false
     @AppStorage("LCiOS18AskContainerOnLaunch", store: LCUtils.appGroupUserDefault) private var askContainerOnLaunch: Bool = true
+    @AppStorage("LCiOS18WallpaperType", store: LCUtils.appGroupUserDefault) private var wallpaperType: String = "default"
+    @AppStorage("LCiOS18WallpaperFile", store: LCUtils.appGroupUserDefault) private var wallpaperFile: String = ""
+    @AppStorage("LCiOS18WallpaperVersion", store: LCUtils.appGroupUserDefault) private var wallpaperVersion: Int = 0
 
     @State private var page = 0
     @State private var isEditing = false
@@ -393,7 +399,9 @@ struct LCSpringBoardView: View {
     // MARK: - Wallpaper
 
     private var wallpaperLayer: some View {
-        ZStack {
+        let customURL = LCWallpaperManager.currentWallpaperURL(filename: wallpaperFile)
+
+        return ZStack {
             LinearGradient(
                 colors: isDark
                     ? [Color(red: 0.05, green: 0.08, blue: 0.20), Color(red: 0.01, green: 0.02, blue: 0.08)]
@@ -403,11 +411,25 @@ struct LCSpringBoardView: View {
             )
 
             GeometryReader { geo in
-                Image(isDark ? "LCWallpaperDark" : "LCWallpaperLight")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .clipped()
+                Group {
+                    if wallpaperType == "video", let customURL {
+                        LCVideoWallpaperView(url: customURL)
+                            .id("video-\(wallpaperVersion)-\(wallpaperFile)")
+                    } else if wallpaperType == "gif", let customURL {
+                        LCAnimatedGIFWallpaperView(url: customURL)
+                            .id("gif-\(wallpaperVersion)-\(wallpaperFile)")
+                    } else if wallpaperType == "image", let customURL, let uiImg = UIImage(contentsOfFile: customURL.path) {
+                        Image(uiImage: uiImg)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        Image(isDark ? "LCWallpaperDark" : "LCWallpaperLight")
+                            .resizable()
+                            .scaledToFill()
+                    }
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
             }
 
             Color.black
@@ -761,6 +783,7 @@ struct LCSpringBoardView: View {
                 Image(uiImage: uiImg)
                     .resizable()
                     .scaledToFill()
+                    .scaleEffect(1.08)
                     .brightness(iconStyle == "dark" ? -0.05 : 0)
                     .contrast(iconStyle == "dark" ? 1.06 : (iconStyle == "tinted" ? 1.2 : 1.0))
                     .saturation(iconStyle == "tinted" ? 0 : 1)
@@ -787,11 +810,7 @@ struct LCSpringBoardView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5)
-        }
-        .shadow(color: .black.opacity(0.38), radius: 10, y: 5)
+        .shadow(color: .black.opacity(0.35), radius: 9, y: 4)
     }
 
     @ViewBuilder
@@ -1099,28 +1118,16 @@ struct LCSpringBoardView: View {
         }
     }
 
+    @ViewBuilder
     private func sheetHost<Content: View>(showDoneOverlay: Bool, @ViewBuilder content: () -> Content) -> some View {
-        ZStack(alignment: .topTrailing) {
-            content()
-            if showDoneOverlay {
-                Button {
-                    activeSheet = nil
-                    sharedModel.selectedTab = .apps
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(.primary)
-                        .frame(width: 30, height: 30)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .overlay {
-                            Circle()
-                                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
-                        }
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 12)
-                .padding(.trailing, 14)
+        let base = content()
+            .onDisappear {
+                sharedModel.selectedTab = .apps
             }
+        if #available(iOS 16.0, *) {
+            base.presentationDragIndicator(.visible)
+        } else {
+            base
         }
     }
 
@@ -1519,6 +1526,10 @@ struct LCiOS18CustomizeSheet: View {
                     Toggle("Ask Container on Launch", isOn: $askContainerOnLaunch)
                 }
 
+                Section("Wallpaper (Video / GIF / Photo)") {
+                    LCWallpaperPickerRows()
+                }
+
                 Section {
                     Button {
                         dismiss()
@@ -1550,3 +1561,408 @@ struct LCiOS18CustomizeSheet: View {
         .navigationViewStyle(.stack)
     }
 }
+
+// MARK: - Custom Wallpaper Manager (Video / GIF / Photo)
+
+enum LCWallpaperManager {
+    private static let filePrefix = "LCWallpaperCustom."
+
+    static func currentWallpaperURL(filename: String) -> URL? {
+        guard !filename.isEmpty else { return nil }
+        let url = LCPath.docPath.appendingPathComponent(filename)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    static func detectType(for url: URL) -> String {
+        let ext = url.pathExtension.lowercased()
+        if ext == "gif" { return "gif" }
+        if ["mp4", "mov", "m4v", "webm", "avi", "mkv"].contains(ext) {
+            return "video"
+        }
+        if let type = UTType(filenameExtension: ext) {
+            if type.conforms(to: .gif) { return "gif" }
+            if type.conforms(to: .movie) || type.conforms(to: .video) { return "video" }
+        }
+        return "image"
+    }
+
+    static func saveWallpaper(from sourceURL: URL, forcedType: String? = nil) throws -> (filename: String, type: String) {
+        let fm = FileManager.default
+        let didAccess = sourceURL.startAccessingSecurityScopedResource()
+        defer {
+            if didAccess { sourceURL.stopAccessingSecurityScopedResource() }
+        }
+
+        let detectedType = forcedType ?? detectType(for: sourceURL)
+        let ext: String = {
+            let raw = sourceURL.pathExtension.lowercased()
+            if !raw.isEmpty { return raw }
+            switch detectedType {
+            case "video": return "mp4"
+            case "gif": return "gif"
+            default: return "jpg"
+            }
+        }()
+
+        // Remove any previous custom wallpaper files
+        if let items = try? fm.contentsOfDirectory(atPath: LCPath.docPath.path) {
+            for item in items where item.hasPrefix(filePrefix) {
+                try? fm.removeItem(at: LCPath.docPath.appendingPathComponent(item))
+            }
+        }
+
+        let filename = "\(filePrefix)\(ext)"
+        let destURL = LCPath.docPath.appendingPathComponent(filename)
+        if fm.fileExists(atPath: destURL.path) {
+            try fm.removeItem(at: destURL)
+        }
+        try fm.copyItem(at: sourceURL, to: destURL)
+
+        let defaults = LCUtils.appGroupUserDefault
+        defaults.set(detectedType, forKey: "LCiOS18WallpaperType")
+        defaults.set(filename, forKey: "LCiOS18WallpaperFile")
+        defaults.set(defaults.integer(forKey: "LCiOS18WallpaperVersion") + 1, forKey: "LCiOS18WallpaperVersion")
+        return (filename, detectedType)
+    }
+
+    static func resetToDefault() {
+        let fm = FileManager.default
+        if let items = try? fm.contentsOfDirectory(atPath: LCPath.docPath.path) {
+            for item in items where item.hasPrefix(filePrefix) {
+                try? fm.removeItem(at: LCPath.docPath.appendingPathComponent(item))
+            }
+        }
+        let defaults = LCUtils.appGroupUserDefault
+        defaults.set("default", forKey: "LCiOS18WallpaperType")
+        defaults.set("", forKey: "LCiOS18WallpaperFile")
+        defaults.set(defaults.integer(forKey: "LCiOS18WallpaperVersion") + 1, forKey: "LCiOS18WallpaperVersion")
+    }
+}
+
+// MARK: - Looping Video Wallpaper View
+
+struct LCVideoWallpaperView: UIViewRepresentable {
+    let url: URL
+
+    func makeUIView(context: Context) -> VideoContainerView {
+        VideoContainerView(url: url)
+    }
+
+    func updateUIView(_ uiView: VideoContainerView, context: Context) {
+        uiView.updateIfNeeded(url: url)
+    }
+
+    final class VideoContainerView: UIView {
+        private var queuePlayer: AVQueuePlayer?
+        private var playerLooper: AVPlayerLooper?
+        private var playerLayer: AVPlayerLayer?
+        private var currentURL: URL?
+        private var fgObserver: NSObjectProtocol?
+        private var bgObserver: NSObjectProtocol?
+
+        init(url: URL) {
+            super.init(frame: .zero)
+            backgroundColor = .clear
+            clipsToBounds = true
+            configure(url: url)
+            fgObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.didBecomeActiveNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.queuePlayer?.play()
+            }
+            bgObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.willResignActiveNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.queuePlayer?.pause()
+            }
+        }
+
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        deinit {
+            if let fgObserver { NotificationCenter.default.removeObserver(fgObserver) }
+            if let bgObserver { NotificationCenter.default.removeObserver(bgObserver) }
+            queuePlayer?.pause()
+        }
+
+        func updateIfNeeded(url: URL) {
+            guard currentURL != url else { return }
+            configure(url: url)
+        }
+
+        private func configure(url: URL) {
+            currentURL = url
+            playerLayer?.removeFromSuperlayer()
+            queuePlayer?.pause()
+
+            // Mix with other apps' audio so video wallpaper never interrupts music
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+
+            let asset = AVURLAsset(url: url)
+            let item = AVPlayerItem(asset: asset)
+            let player = AVQueuePlayer(playerItem: item)
+            player.isMuted = true
+            player.actionAtItemEnd = .none
+            player.preventsDisplaySleepDuringVideoPlayback = false
+
+            let looper = AVPlayerLooper(player: player, templateItem: item)
+            let layer = AVPlayerLayer(player: player)
+            layer.videoGravity = .resizeAspectFill
+            layer.frame = bounds
+            self.layer.addSublayer(layer)
+
+            self.queuePlayer = player
+            self.playerLooper = looper
+            self.playerLayer = layer
+            player.play()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            playerLayer?.frame = bounds
+            CATransaction.commit()
+        }
+    }
+}
+
+// MARK: - Animated GIF Wallpaper View
+
+struct LCAnimatedGIFWallpaperView: UIViewRepresentable {
+    let url: URL
+
+    func makeUIView(context: Context) -> UIImageView {
+        let imageView = UIImageView()
+        imageView.contentMode = .scaleAspectFill
+        imageView.clipsToBounds = true
+        imageView.backgroundColor = .clear
+        loadGIF(into: imageView, url: url)
+        return imageView
+    }
+
+    func updateUIView(_ uiView: UIImageView, context: Context) {
+        if uiView.accessibilityIdentifier != url.path {
+            loadGIF(into: uiView, url: url)
+        }
+    }
+
+    private func loadGIF(into imageView: UIImageView, url: URL) {
+        imageView.accessibilityIdentifier = url.path
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return }
+            let count = CGImageSourceGetCount(source)
+            guard count > 0 else { return }
+
+            let maxDim: CGFloat = 1280
+            let thumbOptions: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxDim,
+                kCGImageSourceCreateThumbnailWithTransform: true
+            ]
+
+            var images: [UIImage] = []
+            var totalDuration: Double = 0
+            images.reserveCapacity(count)
+
+            for i in 0..<count {
+                let cgImg = CGImageSourceCreateThumbnailAtIndex(source, i, thumbOptions as CFDictionary)
+                    ?? CGImageSourceCreateImageAtIndex(source, i, nil)
+                guard let cgImg else { continue }
+                images.append(UIImage(cgImage: cgImg))
+
+                var delay: Double = 0.1
+                if let props = CGImageSourceCopyPropertiesAtIndex(source, i, nil) as? [CFString: Any],
+                   let gifProps = props[kCGImagePropertyGIFDictionary] as? [CFString: Any] {
+                    if let unclamped = gifProps[kCGImagePropertyGIFUnclampedDelayTime] as? Double, unclamped > 0.01 {
+                        delay = unclamped
+                    } else if let clamped = gifProps[kCGImagePropertyGIFDelayTime] as? Double, clamped > 0.01 {
+                        delay = clamped
+                    }
+                }
+                totalDuration += delay
+            }
+
+            let animated = images.count > 1
+                ? UIImage.animatedImage(with: images, duration: max(totalDuration, 0.2))
+                : images.first
+
+            DispatchQueue.main.async {
+                imageView.image = animated
+            }
+        }
+    }
+}
+
+// MARK: - Photos Library Picker (Videos, GIFs, Photos)
+
+struct LCPhotoLibraryWallpaperPicker: UIViewControllerRepresentable {
+    var onPicked: (URL, String) -> Void
+    var onCancel: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPicked: onPicked, onCancel: onCancel)
+    }
+
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var config = PHPickerConfiguration()
+        config.selectionLimit = 1
+        config.filter = .any(of: [.images, .videos])
+        config.preferredAssetRepresentationMode = .current
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: PHPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        let onPicked: (URL, String) -> Void
+        let onCancel: () -> Void
+
+        init(onPicked: @escaping (URL, String) -> Void, onCancel: @escaping () -> Void) {
+            self.onPicked = onPicked
+            self.onCancel = onCancel
+        }
+
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            picker.dismiss(animated: true)
+            guard let provider = results.first?.itemProvider else {
+                onCancel()
+                return
+            }
+
+            if provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) {
+                loadFile(provider: provider, typeIdentifier: UTType.movie.identifier, forcedType: "video")
+            } else if provider.hasItemConformingToTypeIdentifier(UTType.gif.identifier) {
+                loadFile(provider: provider, typeIdentifier: UTType.gif.identifier, forcedType: "gif")
+            } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+                loadFile(provider: provider, typeIdentifier: UTType.image.identifier, forcedType: "image")
+            } else {
+                onCancel()
+            }
+        }
+
+        private func loadFile(provider: NSItemProvider, typeIdentifier: String, forcedType: String) {
+            provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { url, error in
+                guard let url, error == nil else {
+                    DispatchQueue.main.async {
+                        if let error { lcShowError(error.localizedDescription) }
+                        self.onCancel()
+                    }
+                    return
+                }
+                // Copy immediately before the temporary file from loadFileRepresentation is deleted
+                let ext = url.pathExtension.isEmpty
+                    ? (forcedType == "video" ? "mp4" : (forcedType == "gif" ? "gif" : "jpg"))
+                    : url.pathExtension
+                let tempCopy = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("lc_wp_pick_\(UUID().uuidString).\(ext)")
+                do {
+                    try FileManager.default.copyItem(at: url, to: tempCopy)
+                    DispatchQueue.main.async {
+                        self.onPicked(tempCopy, forcedType)
+                    }
+                } catch {
+                    DispatchQueue.main.async {
+                        lcShowError(error.localizedDescription)
+                        self.onCancel()
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Reusable Wallpaper Picker Rows (Customize Sheet & LCSettingsView)
+
+struct LCWallpaperPickerRows: View {
+    @AppStorage("LCiOS18WallpaperType", store: LCUtils.appGroupUserDefault) private var wallpaperType: String = "default"
+    @AppStorage("LCiOS18WallpaperFile", store: LCUtils.appGroupUserDefault) private var wallpaperFile: String = ""
+
+    @State private var showPhotoPicker = false
+    @State private var showFilePicker = false
+
+    private var currentLabel: String {
+        switch wallpaperType {
+        case "video": return "Video"
+        case "gif": return "GIF"
+        case "image": return "Photo"
+        default: return "Default"
+        }
+    }
+
+    var body: some View {
+        Group {
+            HStack {
+                Text("Current Wallpaper")
+                Spacer()
+                Text(currentLabel)
+                    .foregroundColor(.secondary)
+            }
+
+            Button {
+                showPhotoPicker = true
+            } label: {
+                Label("Choose from Photos (Video / GIF / Photo)", systemImage: "photo.on.rectangle.angled")
+            }
+
+            Button {
+                showFilePicker = true
+            } label: {
+                Label("Choose from Files (MP4 / MOV / GIF)", systemImage: "folder")
+            }
+
+            if wallpaperType != "default" && !wallpaperFile.isEmpty {
+                Button(role: .destructive) {
+                    LCWallpaperManager.resetToDefault()
+                } label: {
+                    Label("Reset to Default Wallpaper", systemImage: "arrow.counterclockwise")
+                }
+            }
+        }
+        .sheet(isPresented: $showPhotoPicker) {
+            LCPhotoLibraryWallpaperPicker(
+                onPicked: { tempURL, forcedType in
+                    do {
+                        _ = try LCWallpaperManager.saveWallpaper(from: tempURL, forcedType: forcedType)
+                    } catch {
+                        lcShowError(error.localizedDescription)
+                    }
+                    try? FileManager.default.removeItem(at: tempURL)
+                    showPhotoPicker = false
+                },
+                onCancel: {
+                    showPhotoPicker = false
+                }
+            )
+            .ignoresSafeArea()
+        }
+        .fileImporter(
+            isPresented: $showFilePicker,
+            allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie, .gif, .image],
+            allowsMultipleSelection: false
+        ) { result in
+            showFilePicker = false
+            switch result {
+            case .success(let urls):
+                if let url = urls.first {
+                    do {
+                        _ = try LCWallpaperManager.saveWallpaper(from: url)
+                    } catch {
+                        lcShowError(error.localizedDescription)
+                    }
+                }
+            case .failure(let error):
+                lcShowError(error.localizedDescription)
+            }
+        }
+    }
+}
+

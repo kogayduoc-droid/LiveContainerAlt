@@ -281,6 +281,7 @@ struct LCSettingsView: View {
                             Toggle("Open Apps as Pop-up", isOn: $ios18OpenAsPopup)
                         }
                         Toggle("Ask Container on Launch", isOn: $ios18AskContainerOnLaunch)
+                        LCWallpaperPickerRows()
                     }
 
                 } header: {
