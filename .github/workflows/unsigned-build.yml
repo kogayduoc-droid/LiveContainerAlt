@@ -9,10 +9,22 @@ name: Xcode - Unsigned IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional GitHub Release tag (e.g. 1.1) to publish LiveContainer-unsigned.ipa'
+        required: false
+        default: ''
+      release_title:
+        description: 'Optional GitHub Release title'
+        required: false
+        default: ''
   push:
     paths-ignore:
       - 'docs/**'
       - '**.md'
+
+permissions:
+  contents: write
 
 concurrency:
   group: unsigned-${{ github.ref }}
@@ -98,3 +110,13 @@ jobs:
           path: unsigned.xcarchive/Products/Applications/LiveContainer.app
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Publish GitHub Release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          name: ${{ inputs.release_title || inputs.release_tag }}
+          generate_release_notes: true
+          files: |
+            LiveContainer-unsigned.ipa
